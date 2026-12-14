@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fpmarket"
+version = "0.1.0"
+description = "Monte Carlo simulation of retail price competition with fingerprint-linked customer data"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+  { name = "Bengisu Özdemir" },
+  { name = "Arcan Turan Cataloglu" },
+]
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "scipy>=1.11",
+  "pyyaml>=6.0",
+  "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5", "jupyter"]
+
+[project.scripts]
+fpmarket = "fpmarket.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
