@@ -52,3 +52,22 @@ def test_per_profile_fee_is_paid_once():
 def test_markup_heuristic_still_runs():
     cfg = SimConfig(n_consumers=1_000, n_rounds=3, pricing="markup", fee_basis="per_visit")
     assert len(run_single(cfg, seed=0)) == 9
+
+
+def test_burn_in_drops_early_sales_but_keeps_fees():
+    from fpmarket.metrics import per_run_totals
+
+    cfg = SimConfig(n_consumers=1_000, n_rounds=4)
+    df = run_single(cfg, seed=0)
+    full, late = per_run_totals(df, 0), per_run_totals(df, 2)
+    assert (late["sold"] < full["sold"]).all()
+    assert (late["data_cost"] == full["data_cost"]).all()
+
+
+def test_paired_difference_to_none_is_reported():
+    from fpmarket import run_monte_carlo
+    from fpmarket.metrics import summarize_by_tier
+
+    s = summarize_by_tier(run_monte_carlo(SimConfig(n_consumers=1_000, n_rounds=3, n_seeds=2)))
+    assert s.loc[s["tier"] == "none", "gross_profit_vs_none"].iloc[0] == 0
+    assert "net_profit_vs_none_ci" in s.columns

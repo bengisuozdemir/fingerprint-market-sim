@@ -1,6 +1,7 @@
 # Original heuristic setup from the first pilot, kept to reproduce those numbers.
 n_consumers: 10000
 n_rounds: 20
+burn_in_rounds: 0           # the original pilot summarised all rounds
 visitors_per_round: 0.25
 
 wtp_mean: 50.0

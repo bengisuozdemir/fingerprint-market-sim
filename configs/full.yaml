@@ -1,6 +1,7 @@
 # Full-size run as described in the proposal: 100k consumers, 20 rounds.
 n_consumers: 100000
 n_rounds: 20
+burn_in_rounds: 10          # dropped from profit/sales summaries; fees still count
 visitors_per_round: 0.25
 
 wtp_mean: 50.0

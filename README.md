@@ -41,6 +41,7 @@ fpmarket run configs/pilot.yaml          # 10k consumers, 10 seeds, ~20 seconds
 fpmarket run configs/full.yaml           # 100k consumers, 50 seeds, ~15 minutes
 fpmarket run configs/pilot_markup.yaml   # the original markup heuristic, for comparison
 python experiments/sweep.py configs/pilot.yaml --tier noisy --field noise_sigma --values 0.5 1 2
+python experiments/monopoly_control.py   # control: value of data with no rivals
 ```
 
 `experiments/sweep.py` varies one tier field (`noise_sigma`, `data_fee`, `p_wrong_link`,

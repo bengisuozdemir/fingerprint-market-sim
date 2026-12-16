@@ -1,13 +1,16 @@
-"""Figure for docs/results-2026-12-16.md, built from the sweep outputs in results/.
+"""Figure for docs/results-2026-12-16.md, built from outputs in results/.
 
-Run the sweeps listed in that note first, then: python experiments/plot_first_results.py
+Needs: experiments/monopoly_control.py, the pilot run (fpmarket run configs/pilot.yaml) and the
+choice_noise sweep. Then: python experiments/plot_first_results.py
 """
 
 from __future__ import annotations
 
+import glob
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
 COLORS = {"none": "#257de0", "noisy": "#f47230", "accurate": "#00b894"}  # fixed per tier
@@ -24,73 +27,95 @@ def style(ax):
     ax.set_axisbelow(True)
 
 
-def end_label(ax, x, y, text, color):
-    ax.plot(x, y, "o", ms=6, color=color, mec="white", mew=2)
-    ax.annotate(
-        text, (x, y), xytext=(8, 0), textcoords="offset points", va="center", fontsize=9, color=TEXT
+def pct_vs_none(summary: pd.DataFrame) -> pd.DataFrame:
+    base = summary.loc[summary["tier"] == "none", "gross_profit"].iloc[0]
+    s = summary.set_index("tier")
+    return pd.DataFrame(
+        {
+            "pct": 100 * s["gross_profit_vs_none"] / base,
+            "ci": 100 * s["gross_profit_vs_none_ci"] / base,
+        }
     )
 
 
 def main() -> None:
+    mono = pd.read_csv("results/monopoly_control/summary.csv").set_index("tier")
+    pilot = pd.read_csv(sorted(glob.glob("results/pilot-*/summary_by_tier.csv"))[-1])
+    comp = pct_vs_none(pilot)
     diff = pd.read_csv("results/sweep-choice_noise/summary_by_tier.csv")
-    fee = pd.read_csv("results/sweep-accurate.data_fee/summary_by_tier.csv")
 
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.2))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.3), gridspec_kw={"width_ratios": [1, 1.25]})
 
-    # A: gross profit relative to the no-data retailer, by market differentiation
-    g = diff.pivot(index="value", columns="tier", values="gross_profit")
-    rel = 100 * (g.div(g["none"], axis=0) - 1)
-    a1.axhline(0, color=COLORS["none"], linewidth=2, label="none (baseline)")
-    for tier in ("noisy", "accurate"):
-        a1.plot(
-            rel.index,
-            rel[tier],
-            color=COLORS[tier],
-            linewidth=2,
-            marker="o",
-            ms=5,
-            mec="white",
-            mew=1.5,
-            label=tier,
-        )
-    a1.set_xlabel("Taste noise b (higher = more differentiated sellers)", color=MUTED)
-    a1.set_ylabel("Gross profit vs. no-data retailer (%)", color=MUTED)
-    a1.set_title("A. Data adds almost no gross profit", loc="left", fontsize=11, color=TEXT)
-    a1.set_xlim(0.5, rel.index[-1] + 0.5)
+    # A: same data, with and without rivals
+    tiers = ["noisy", "accurate"]
+    x = np.arange(2)
+    width = 0.36
+    for i, tier in enumerate(tiers):
+        vals = [mono.loc[tier, "gross_vs_none_pct"], comp.loc[tier, "pct"]]
+        errs = [mono.loc[tier, "ci_pct"], comp.loc[tier, "ci"]]
+        pos = x + (i - 0.5) * width
+        a1.bar(pos, vals, width - 0.04, color=COLORS[tier], label=f"{tier} data", zorder=2)
+        a1.errorbar(pos, vals, yerr=errs, fmt="none", ecolor=TEXT, elinewidth=1, zorder=3)
+        for xp, v, e in zip(pos, vals, errs, strict=True):
+            a1.annotate(
+                f"{v:+.1f}%",
+                (xp, max(v, 0) + e),
+                xytext=(0, 4),
+                textcoords="offset points",
+                ha="center",
+                fontsize=9,
+                color=TEXT,
+            )
+    a1.axhline(0, color=MUTED, linewidth=1)
+    a1.set_xticks(x, ["Monopoly\n(no rivals)", "Three competing\nretailers"])
+    a1.set_ylabel("Gross profit vs. no-data seller (%)", color=MUTED)
+    a1.set_title(
+        "A. Data is valuable alone, not against rivals", loc="left", fontsize=11, color=TEXT
+    )
+    a1.legend(frameon=False, fontsize=9, labelcolor=TEXT, loc="upper right")
     style(a1)
 
-    # B: net profit when the accurate tier's fee changes
-    for tier in ("none", "noisy", "accurate"):
-        t = fee[fee["tier"] == tier]
-        a2.errorbar(
-            t["value"],
-            t["net_profit"] / 1000,
-            yerr=t["net_profit_ci"] / 1000,
+    # B: competitive market, all differentiation levels
+    for tier in tiers:
+        rows = []
+        for v, g in diff.groupby("value"):
+            p = pct_vs_none(g)
+            rows.append((v, p.loc[tier, "pct"], p.loc[tier, "ci"]))
+        r = pd.DataFrame(rows, columns=["b", "pct", "ci"])
+        a2.fill_between(
+            r["b"],
+            r["pct"] - r["ci"],
+            r["pct"] + r["ci"],
+            color=COLORS[tier],
+            alpha=0.15,
+            linewidth=0,
+        )
+        a2.plot(
+            r["b"],
+            r["pct"],
             color=COLORS[tier],
             linewidth=2,
             marker="o",
             ms=5,
             mec="white",
             mew=1.5,
-            capsize=0,
-            label=tier,
+            label=f"{tier} data",
         )
-        end_label(a2, t["value"].iloc[-1], t["net_profit"].iloc[-1] / 1000, tier, COLORS[tier])
-    a2.set_xlabel("Fee per profile for the accurate tier", color=MUTED)
-    a2.set_ylabel("Net profit per run (thousands)", color=MUTED)
+    a2.axhline(0, color=COLORS["none"], linewidth=2, label="no data (baseline)")
+    a2.set_ylim(-3, 3)
+    a2.set_xlabel("Taste noise b (higher = more differentiated sellers)", color=MUTED)
+    a2.set_ylabel("Gross profit vs. no-data retailer (%)", color=MUTED)
     a2.set_title(
-        "B. Accurate data never pays off at any fee > 0", loc="left", fontsize=11, color=TEXT
+        "B. No measurable gain at any differentiation level", loc="left", fontsize=11, color=TEXT
     )
-    a2.set_xlim(-0.2, 3.7)
+    a2.legend(frameon=False, fontsize=9, labelcolor=TEXT, loc="upper right")
     style(a2)
 
-    a1.legend(frameon=False, fontsize=9, labelcolor=TEXT, loc="upper right")
-    a2.legend(frameon=False, fontsize=9, labelcolor=TEXT, loc="lower left")
     fig.text(
         0.01,
         0.01,
-        "Pilot config: 10,000 consumers, 20 rounds, 10 seeds x 6 tier "
-        "rotations, best-response pricing. Error bars: 95% CI.",
+        "Pilot config: 10,000 consumers, 10 seeds; competition runs use 6 tier rotations and drop "
+        "10 burn-in rounds. Error bars and bands: 95% CI, paired within run.",
         fontsize=8,
         color=MUTED,
     )

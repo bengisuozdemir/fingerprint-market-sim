@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     df = run_monte_carlo(cfg)
-    summary = summarize_by_tier(df)
+    summary = summarize_by_tier(df, burn_in=cfg.burn_in_rounds)
 
     df.to_csv(out_dir / "rounds.csv", index=False)
     summary.to_csv(out_dir / "summary_by_tier.csv", index=False)

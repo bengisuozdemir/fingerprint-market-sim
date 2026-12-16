@@ -46,10 +46,10 @@ def main() -> None:
         else:
             setattr(cfg, args.field, v)
         df = run_monte_carlo(cfg)
-        s = summarize_by_tier(df)
+        s = summarize_by_tier(df, burn_in=cfg.burn_in_rounds)
         s["value"] = v
         by_tier.append(s)
-        m = market_totals(df).mean(numeric_only=True).to_frame().T
+        m = market_totals(df, burn_in=cfg.burn_in_rounds).mean(numeric_only=True).to_frame().T
         m["value"] = v
         market.append(m)
         print(f"{args.field}={v} done")
@@ -76,7 +76,15 @@ def main() -> None:
     fig.tight_layout()
     fig.savefig(out / "sweep.png", dpi=150)
     print(
-        tiers[["value", "tier", "net_profit", "net_profit_ci", "market_share"]]
+        tiers[
+            [
+                "value",
+                "tier",
+                "gross_profit_vs_none",
+                "gross_profit_vs_none_ci",
+                "net_profit_vs_none",
+            ]
+        ]
         .round(2)
         .to_string(index=False)
     )

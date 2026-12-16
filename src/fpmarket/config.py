@@ -28,6 +28,8 @@ class SimConfig:
     # Market size
     n_consumers: int = 10_000
     n_rounds: int = 20
+    # Rounds dropped from sales and profit summaries (start-up phase). Data fees still count.
+    burn_in_rounds: int = 10
     visitors_per_round: float = 0.25  # share of the pool that shows up each round
 
     # Willingness to pay: wtp_i = wtp_mean + wtp_scale * X_i, X_i ~ N(0, 1)
