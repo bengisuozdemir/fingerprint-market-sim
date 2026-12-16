@@ -18,6 +18,14 @@ def per_run_totals(df: pd.DataFrame) -> pd.DataFrame:
     return totals
 
 
+def market_totals(df: pd.DataFrame) -> pd.DataFrame:
+    """Whole-market outcomes per run: total sales, profits, consumer surplus, average paid price."""
+    g = df.groupby(["seed", "assignment"])
+    out = g[["sold", "revenue", "gross_profit", "net_profit", "consumer_surplus"]].sum()
+    out["avg_paid_price"] = out["revenue"] / out["sold"].clip(lower=1)
+    return out.reset_index()
+
+
 def summarize_by_tier(df: pd.DataFrame, confidence: float = 0.95) -> pd.DataFrame:
     """Mean and t-based confidence interval of each outcome, grouped by information tier."""
     totals = per_run_totals(df)

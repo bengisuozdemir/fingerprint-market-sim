@@ -1,0 +1,28 @@
+# Original heuristic setup from the first pilot, kept to reproduce those numbers.
+n_consumers: 10000
+n_rounds: 20
+visitors_per_round: 0.25
+
+wtp_mean: 50.0
+wtp_scale: 12.0
+choice_noise: 2.0
+
+unit_cost: 30.0
+pricing: markup
+price_grid_size: 31
+fee_basis: per_visit
+privacy_cost: 0.0
+
+# only used when pricing: markup
+initial_markup: 0.0
+markup_step: 0.5
+target_conversion: 0.5
+
+tiers:
+  - {name: none, noise_sigma: null, data_fee: 0.0}
+  - {name: noisy, noise_sigma: 1.0, data_fee: 0.5, p_wrong_link: 0.0, p_missed_link: 0.0}
+  - {name: accurate, noise_sigma: 0.1, data_fee: 1.5, p_wrong_link: 0.0, p_missed_link: 0.0}
+
+n_seeds: 10
+base_seed: 2026
+rotate_tiers: true

@@ -32,22 +32,33 @@ def run_single(cfg: SimConfig, seed: int, assignment: tuple[int, ...] = (0, 1, 2
     for name, tier_idx in zip(RETAILER_NAMES, assignment, strict=True):
         tier = cfg.tiers[tier_idx]
         retailers.append(
-            Retailer(name, tier, draw_signals(pool.x, tier, rng), markup=cfg.initial_markup)
+            Retailer(
+                name,
+                tier,
+                draw_signals(pool.x, tier, rng),
+                markup=cfg.initial_markup,
+                owned=np.zeros(pool.size, dtype=bool),
+            )
         )
 
     n_visit = max(1, int(cfg.visitors_per_round * pool.size))
+    # What each retailer believes its rivals charge. Round 0: everyone at the mean WTP.
+    last_avg = np.full(len(retailers), cfg.wtp_mean)
     rows = []
     for t in range(cfg.n_rounds):
         idx = rng.choice(pool.size, size=n_visit, replace=False)
-        prices = np.column_stack([r.quote(idx, cfg) for r in retailers])
+        prices = np.column_stack(
+            [r.quote(idx, cfg, np.delete(last_avg, k)) for k, r in enumerate(retailers)]
+        )
         choice = choose(pool.wtp[idx], prices, cfg.choice_noise, rng)
+        last_avg = prices.mean(axis=0)
 
         for k, r in enumerate(retailers):
             bought = choice == k
             n_sold = int(bought.sum())
             revenue = float(prices[bought, k].sum())
             gross = revenue - n_sold * cfg.unit_cost
-            data_cost = n_visit * r.per_profile_cost(cfg)
+            data_cost = r.data_cost(idx, cfg)
             cs = float((pool.wtp[idx][bought] - prices[bought, k]).sum())
             rows.append(
                 {
